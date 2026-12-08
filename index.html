@@ -82,6 +82,22 @@ tr:hover td { background: #f8fafc; }
 .modal-header h3 { font-size: 16px; font-weight: 700; color: #1a1a2e; }
 .modal-close { background: #f1f5f9; border: none; color: #64748b; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 700; }
 .modal-close:hover { background: #e2e8f0; }
+/* Plan & AI key modal */
+.pk-sec { border:1px solid #e5e7eb; border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+.pk-sec h4 { font-size:14px; margin:0 0 12px; color:#1a1a2e; }
+.pk-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-size:13px; }
+.pk-row label { font-weight:600; color:#475569; min-width:110px; }
+.pk-row select, .pk-row input[type=password] { padding:9px 12px; border:1.5px solid #dde3ec; border-radius:8px; font-size:13px; min-width:240px; flex:1; }
+.pk-btn { padding:9px 16px; border:none; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; background:#1a56a0; color:#fff; }
+.pk-btn.light { background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; }
+.pk-btn.danger { background:#fff; color:#b91c1c; border:1px solid #fecaca; }
+.pk-btn:disabled { opacity:.55; cursor:default; }
+.pk-state { font-size:13px; line-height:1.6; padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:12px; }
+.pk-state.ok { background:#f0fdf4; border-color:#86efac; } .pk-state.bad { background:#fef2f2; border-color:#fca5a5; }
+.pk-msg { font-size:13px; min-height:18px; margin-top:6px; } .pk-msg.ok { color:#166534; } .pk-msg.bad { color:#b91c1c; }
+.pk-warn { font-size:13px; color:#92400e; background:#fef3c7; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:none; }
+.plan-tag { display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; margin-top:4px; }
+.plan-tag.a { background:#ede9fe; color:#6b21a8; } .plan-tag.b { background:#e0f2fe; color:#075985; } .plan-tag.warn { background:#fee2e2; color:#991b1b; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form-group { margin-bottom: 0; }
 .form-group.full { grid-column: 1 / -1; }
@@ -428,6 +444,35 @@ label.kn-btn input{display:none}
 </div>
 
 <!-- VIEW PROFILE MODAL -->
+<div class="modal-overlay" id="plankey-modal">
+  <div class="modal" style="width:620px">
+    <div class="modal-header">
+      <h3 id="pk-title">Plan &amp; AI key</h3>
+      <button class="modal-close" onclick="closeModal('plankey-modal')">✕</button>
+    </div>
+    <div class="pk-warn" id="pk-warn"></div>
+    <div class="pk-sec">
+      <h4>Plan</h4>
+      <div class="pk-row"><label>Account</label><span id="pk-account">—</span></div>
+      <div class="pk-row"><label for="pk-plan">Paid plan</label>
+        <select id="pk-plan">
+          <option value="pay_per_use">Plan B: Pay per use (eMart IT key)</option>
+          <option value="own_key">Plan A: Own Claude account (client's key)</option>
+        </select></div>
+      <div class="pk-row"><label for="pk-setup">Setup fee</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="pk-setup"> Paid</label></div>
+      <div class="pk-row"><button class="pk-btn" id="pk-save" onclick="pkSavePlan()">Save plan</button><span style="font-size:12px;color:#64748b">The plan applies once the account is paid. Trials always use the eMart IT key.</span></div>
+    </div>
+    <div class="pk-sec">
+      <h4>Client's Anthropic key (Plan A)</h4>
+      <div class="pk-state" id="pk-state">Loading…</div>
+      <div class="pk-row"><input type="password" id="pk-key" autocomplete="off" spellcheck="false" placeholder="Paste the key from the client's screen (sk-ant-…)"><button class="pk-btn" id="pk-connect" onclick="pkConnect()">Connect</button></div>
+      <div class="pk-row"><button class="pk-btn light" id="pk-test" onclick="pkTest()">↻ Test key</button><button class="pk-btn danger" id="pk-remove" onclick="pkRemove()">Remove key</button></div>
+      <div class="pk-msg" id="pk-msg" role="status"></div>
+      <div style="font-size:12px;color:#64748b;margin-top:8px">🔒 The key is tested, then stored encrypted. Only the last 4 characters are ever shown. Every connect/remove is recorded in the client's Access log.</div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="profile-modal">
   <div class="modal">
     <div class="modal-header">
@@ -806,7 +851,7 @@ function renderClientsTable() {
       <td><input type="checkbox" class="client-checkbox" value="${c.id}" onchange="updateDeleteBtn()"></td>
       <td><strong>${c.business_name||"—"}</strong></td>
       <td style="font-size:12px">${c.email||"—"}</td>
-      <td>${accountBadge}</td><td>${trialInfo}</td>
+      <td>${accountBadge}${accountType === "paid" ? (c.paid_plan === "own_key" ? '<br><span class="plan-tag a">Plan A · own key</span>' : '<br><span class="plan-tag b">Plan B · pay per use</span>') : ""}${accountType === "paid" && !c.setup_paid ? '<br><span class="plan-tag warn">Setup not paid</span>' : ""}</td><td>${trialInfo}</td>
       <td>${c.conversations_this_month}</td>
       <td class="profit-green">$${c.your_profit.toFixed(2)}</td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
@@ -816,6 +861,7 @@ function renderClientsTable() {
         <button class="btn-sm btn-view" onclick="viewConvos('${c.id}','${c.business_name}')">💬</button>
         <button class="btn-sm" style="background:#e9d5ff;color:#6b21a8" onclick="openAiTraining('${c.id}','${c.business_name}')">🧠</button>
         <button class="btn-sm" style="background:#dcfce7;color:#166534" title="Leads &amp; queries" onclick="openInbox('${c.id}')">📋</button>
+        <button class="btn-sm" style="background:#fef3c7;color:#92400e" title="Plan &amp; AI key" onclick="openPlanKey('${c.id}')">🔑</button>
         ${convertBtn}
       </td></tr>`;
   }).join("");
@@ -871,6 +917,89 @@ async function convertToPaid(clientId) {
     const data = await res.json();
     if (data.success) { alert("✅ Converted to paid!"); loadClients(); }
   } catch(e) { alert("Error"); }
+}
+
+// ============ PLAN & AI KEY (Plan A / Plan B) ============
+// The admin token goes in a request header here, never in the web address.
+let pkClientId = null;
+function pkHeaders(json) { const h = { 'X-Admin-Token': adminToken }; if (json) h['Content-Type'] = 'application/json'; return h; }
+function pkEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function pkMsg(t, ok) { const m = document.getElementById('pk-msg'); m.textContent = t || ''; m.className = 'pk-msg' + (t ? (ok ? ' ok' : ' bad') : ''); }
+function pkBusy(on) { ['pk-save','pk-connect','pk-test','pk-remove'].forEach(id => { document.getElementById(id).disabled = on; }); }
+function pkRender(s) {
+  const acc = { trial: 'Free trial', expired: 'Trial ended', paid: 'Paid' }[s.account_type] || s.account_type;
+  document.getElementById('pk-account').innerHTML = '<b>' + pkEsc(acc) + '</b> · now: ' + pkEsc(s.plan_label) + (s.uses_own_key ? ' (uses client key)' : ' (uses eMart IT key)');
+  document.getElementById('pk-plan').value = s.paid_plan === 'own_key' ? 'own_key' : 'pay_per_use';
+  document.getElementById('pk-setup').checked = !!s.setup_paid;
+  const k = s.key || {}, st = document.getElementById('pk-state');
+  if (k.connected) {
+    st.className = 'pk-state ' + (k.ok ? 'ok' : 'bad');
+    st.innerHTML = (k.ok ? '✅ <b>Connected and working</b>' : '⚠️ <b>Connected, not working</b>') + ' · ••••' + pkEsc(k.last4) +
+      '<br>' + pkEsc(k.message) + (k.checked_at ? '<br><span style="color:#64748b">Last checked: ' + pkEsc(new Date(k.checked_at).toLocaleString('en-GB')) + '</span>' : '');
+  } else {
+    st.className = 'pk-state' + (s.paid_plan === 'own_key' ? ' bad' : '');
+    st.innerHTML = 'No key connected.' + (s.paid_plan === 'own_key' ? ' <b>This Plan A client needs a key before the chatbot can answer.</b>' : '');
+  }
+  document.getElementById('pk-test').style.display = k.connected ? '' : 'none';
+  document.getElementById('pk-remove').style.display = k.connected ? '' : 'none';
+  const w = document.getElementById('pk-warn');
+  const warning = s.warning || (s.needs_attention ? 'This Plan A client has no working key: the chatbot can\'t answer visitors right now.' : '');
+  w.textContent = warning; w.style.display = warning ? 'block' : 'none';
+}
+async function openPlanKey(clientId) {
+  pkClientId = clientId;
+  const c = allClients.find(x => x.id === clientId);
+  document.getElementById('pk-title').textContent = (c ? c.business_name : 'Client') + ': Plan & AI key';
+  document.getElementById('pk-key').value = ''; pkMsg('');
+  document.getElementById('pk-state').className = 'pk-state'; document.getElementById('pk-state').textContent = 'Loading…';
+  document.getElementById('plankey-modal').classList.add('open');
+  try {
+    const res = await fetch(API + '/ai-account/' + clientId, { headers: pkHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not load');
+    pkRender(data);
+  } catch (e) { pkMsg('Could not load: ' + e.message, false); }
+}
+async function pkSavePlan() {
+  const plan = document.getElementById('pk-plan').value, setup = document.getElementById('pk-setup').checked;
+  if (plan === 'own_key' && !confirm('Switch this client to Plan A (own Claude account)?\n\nOnce the account is paid, the chatbot uses ONLY the client\'s key. Without a working key it stops answering.')) return;
+  pkBusy(true); pkMsg('Saving…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId + '/plan', { method: 'POST', headers: pkHeaders(true), body: JSON.stringify({ paid_plan: plan, setup_paid: setup }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not save');
+    pkRender(data); pkMsg('✅ Plan saved.', true); loadClients();
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
+}
+async function pkConnect() {
+  const input = document.getElementById('pk-key'), key = (input.value || '').trim();
+  if (!key) { pkMsg('Paste the key first.', false); return; }
+  pkBusy(true); pkMsg('Testing the key with Anthropic…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId + '/connect', { method: 'POST', headers: pkHeaders(true), body: JSON.stringify({ api_key: key }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not connect');
+    input.value = ''; pkRender(data); pkMsg('✅ Key works and is saved encrypted.', true);
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
+}
+async function pkTest() {
+  pkBusy(true); pkMsg('Testing…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId + '/test', { method: 'POST', headers: pkHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Test failed');
+    pkRender(data); pkMsg(data.test_message || '', !!data.success);
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
+}
+async function pkRemove() {
+  if (!confirm('Remove this client\'s Anthropic key? If they are on Plan A, their chatbot stops answering until a new key is connected.')) return;
+  pkBusy(true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId, { method: 'DELETE', headers: pkHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not remove');
+    pkRender(data); pkMsg('Key removed.', true);
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
 }
 
 // ============ SELECT & DELETE ============
