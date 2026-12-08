@@ -97,6 +97,10 @@ tr:hover td { background: #f8fafc; }
 .pk-msg { font-size:13px; min-height:18px; margin-top:6px; } .pk-msg.ok { color:#166534; } .pk-msg.bad { color:#b91c1c; }
 .pk-warn { font-size:13px; color:#92400e; background:#fef3c7; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:none; }
 .plan-tag { display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; margin-top:4px; }
+.plan-tag.req { background:#fef08a; color:#713f12; }
+.req-banner { display:none; background:#fef9c3; border:1px solid #fde047; color:#713f12; border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:14px; }
+.pk-req { display:none; background:#fef9c3; border:1px solid #fde047; border-radius:10px; padding:14px 16px; margin-bottom:16px; font-size:13px; color:#713f12; line-height:1.6; }
+.pk-btn.go { background:#16a34a; }
 .plan-tag.a { background:#ede9fe; color:#6b21a8; } .plan-tag.b { background:#e0f2fe; color:#075985; } .plan-tag.warn { background:#fee2e2; color:#991b1b; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form-group { margin-bottom: 0; }
@@ -263,6 +267,7 @@ label.kn-btn input{display:none}
         <div class="stat-card"><div class="stat-num" id="stat-trial">—</div><div class="stat-lbl">On Trial</div></div>
         <div class="stat-card"><div class="stat-num" id="stat-revenue">—</div><div class="stat-lbl">Revenue This Month</div></div>
       </div>
+      <div class="req-banner" id="req-banner"></div>
       <div class="table-card">
         <div class="table-header">
           <h3>All Clients</h3>
@@ -451,6 +456,7 @@ label.kn-btn input{display:none}
       <button class="modal-close" onclick="closeModal('plankey-modal')">✕</button>
     </div>
     <div class="pk-warn" id="pk-warn"></div>
+    <div class="pk-req" id="pk-req"></div>
     <div class="pk-sec">
       <h4>Plan</h4>
       <div class="pk-row"><label>Account</label><span id="pk-account">—</span></div>
@@ -816,6 +822,14 @@ async function loadClients() {
     document.getElementById("stat-revenue").textContent = "$" + totalRev.toFixed(2);
     renderClientsTable();
     populateClientSelect();
+    const reqs = allClients.filter(c => c.plan_request);
+    const rb = document.getElementById("req-banner");
+    if (rb) {
+      rb.innerHTML = reqs.length ? '🔔 <b>' + reqs.length + ' upgrade request' + (reqs.length > 1 ? 's' : '') + ' waiting:</b> ' +
+        reqs.map(c => pkEsc(c.business_name || c.email) + ' (' + (c.plan_request === 'own_key' ? 'Plan A' : 'Plan B') + ')').join(', ') +
+        '. Send the invoice; when the payment arrives, click the client\'s 🔑 → <b>Payment received – activate</b>.' : '';
+      rb.style.display = reqs.length ? 'block' : 'none';
+    }
   } catch(e) {
     document.getElementById("clients-table-body").innerHTML = '<tr><td colspan="8" class="loading">Error loading clients.</td></tr>';
   }
@@ -851,7 +865,7 @@ function renderClientsTable() {
       <td><input type="checkbox" class="client-checkbox" value="${c.id}" onchange="updateDeleteBtn()"></td>
       <td><strong>${c.business_name||"—"}</strong></td>
       <td style="font-size:12px">${c.email||"—"}</td>
-      <td>${accountBadge}${accountType === "paid" ? (c.paid_plan === "own_key" ? '<br><span class="plan-tag a">Plan A · own key</span>' : '<br><span class="plan-tag b">Plan B · pay per use</span>') : ""}${accountType === "paid" && !c.setup_paid ? '<br><span class="plan-tag warn">Setup not paid</span>' : ""}</td><td>${trialInfo}</td>
+      <td>${accountBadge}${c.plan_request ? '<br><span class="plan-tag req">🔔 ' + (c.plan_request === "own_key" ? "Plan A" : "Plan B") + ' requested' + (c.plan_request_fee != null ? ' · $' + Number(c.plan_request_fee).toLocaleString("en-US") : '') + '</span>' : ""}${accountType === "paid" ? (c.paid_plan === "own_key" ? '<br><span class="plan-tag a">Plan A · own key</span>' : '<br><span class="plan-tag b">Plan B · pay per use</span>') : ""}${accountType === "paid" && !c.setup_paid ? '<br><span class="plan-tag warn">Setup not paid</span>' : ""}</td><td>${trialInfo}</td>
       <td>${c.conversations_this_month}</td>
       <td class="profit-green">$${c.your_profit.toFixed(2)}</td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
@@ -942,6 +956,15 @@ function pkRender(s) {
   }
   document.getElementById('pk-test').style.display = k.connected ? '' : 'none';
   document.getElementById('pk-remove').style.display = k.connected ? '' : 'none';
+  const rq = document.getElementById('pk-req'), r = s.request;
+  if (r && r.plan) {
+    rq.innerHTML = '🔔 <b>Upgrade requested: ' + pkEsc(r.label) + '</b>' + (r.at ? ' on ' + pkEsc(new Date(r.at).toLocaleDateString('en-GB')) : '') +
+      (r.fee != null ? ' · setup fee <b>$' + Number(r.fee).toLocaleString('en-US') + '</b>' : '') +
+      '<br>1. Send the invoice with the Payoneer link. 2. When the payment has arrived, click below. This sets the account to Paid, the requested plan and "Setup fee paid" in one step.' +
+      (r.plan === 'own_key' && !(s.key && s.key.ok) ? '<br>⚠️ No working key yet: after activating, the chatbot can\'t answer until the client\'s key is connected.' : '') +
+      '<div class="pk-row" style="margin:10px 0 0"><button class="pk-btn go" id="pk-approve" onclick="pkApprove()">✅ Payment received – activate</button><button class="pk-btn danger" id="pk-decline" onclick="pkDecline()">Decline request</button></div>';
+    rq.style.display = 'block';
+  } else { rq.innerHTML = ''; rq.style.display = 'none'; }
   const w = document.getElementById('pk-warn');
   const warning = s.warning || (s.needs_attention ? 'This Plan A client has no working key: the chatbot can\'t answer visitors right now.' : '');
   w.textContent = warning; w.style.display = warning ? 'block' : 'none';
@@ -989,6 +1012,26 @@ async function pkTest() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'Test failed');
     pkRender(data); pkMsg(data.test_message || '', !!data.success);
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
+}
+async function pkApprove() {
+  if (!confirm('Have you received the payment for this upgrade?\n\nThis activates the requested plan now.')) return;
+  pkBusy(true); pkMsg('Activating…', true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId + '/approve', { method: 'POST', headers: pkHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not activate');
+    pkRender(data); pkMsg('✅ Activated: ' + data.plan_label, true); loadClients();
+  } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
+}
+async function pkDecline() {
+  if (!confirm('Decline this upgrade request? The client stays on their current plan.')) return;
+  pkBusy(true);
+  try {
+    const res = await fetch(API + '/ai-account/' + pkClientId + '/decline', { method: 'POST', headers: pkHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not decline');
+    pkRender(data); pkMsg('Request declined.', true); loadClients();
   } catch (e) { pkMsg(e.message, false); } finally { pkBusy(false); }
 }
 async function pkRemove() {
