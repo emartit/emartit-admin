@@ -477,6 +477,7 @@ label.kn-btn input{display:none}
           <option value="pay_per_use">Plan B: Pay per use (eMart IT key)</option>
           <option value="own_key">Plan A: Own Claude account (client's key)</option>
         </select></div>
+      <div class="pk-row"><label>Websites</label><span id="pk-web">—</span></div>
       <div class="pk-row"><label for="pk-setup">Setup fee</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="pk-setup"> Paid</label></div>
       <div class="pk-row"><button class="pk-btn" id="pk-save" onclick="pkSavePlan()">Save plan</button><span style="font-size:12px;color:#64748b">The plan applies once the account is paid. Trials always use the eMart IT key.</span></div>
     </div>
@@ -900,7 +901,7 @@ function renderClientsTable() {
       <td><input type="checkbox" class="client-checkbox" value="${c.id}" onchange="updateDeleteBtn()"></td>
       <td><strong>${c.business_name||"—"}</strong></td>
       <td style="font-size:12px">${c.email||"—"}</td>
-      <td>${accountBadge}${c.plan_request ? '<br><span class="plan-tag req">🔔 ' + (c.plan_request === "own_key" ? "Plan A" : "Plan B") + ' requested' + (c.plan_request_fee != null ? ' · $' + Number(c.plan_request_fee).toLocaleString("en-US") : '') + '</span>' : ""}${accountType === "paid" ? (c.paid_plan === "own_key" ? '<br><span class="plan-tag a">Plan A · own key</span>' : '<br><span class="plan-tag b">Plan B · pay per use</span>') : ""}${accountType === "paid" && !c.setup_paid ? '<br><span class="plan-tag warn">Setup not paid</span>' : ""}</td><td>${trialInfo}</td>
+      <td>${accountBadge}${c.plan_request ? '<br><span class="plan-tag req">🔔 ' + (c.plan_request === "own_key" ? "Plan A" : "Plan B") + ' requested' + (c.plan_request_fee != null ? ' · $' + Number(c.plan_request_fee).toLocaleString("en-US") : '') + '</span>' : ""}${accountType === "paid" ? (c.paid_plan === "own_key" ? '<br><span class="plan-tag a">Plan A · own key</span>' : '<br><span class="plan-tag b">Plan B · pay per use</span>') : ""}${accountType === "paid" && !c.setup_paid ? '<br><span class="plan-tag warn">Setup not paid</span>' : ""}${accountType === "paid" && !c.website_choice ? '<br><span class="plan-tag warn">⚠ No website choice</span>' : ""}</td><td>${trialInfo}</td>
       <td>${c.conversations_this_month}</td>
       <td class="profit-green">$${c.your_profit.toFixed(2)}</td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
@@ -980,6 +981,10 @@ function pkRender(s) {
   document.getElementById('pk-account').innerHTML = '<b>' + pkEsc(acc) + '</b> · now: ' + pkEsc(s.plan_label) + (s.uses_own_key ? ' (uses client key)' : ' (uses eMart IT key)');
   document.getElementById('pk-plan').value = s.paid_plan === 'own_key' ? 'own_key' : 'pay_per_use';
   document.getElementById('pk-setup').checked = !!s.setup_paid;
+  const web = s.website || {}, wd = web.consent_at ? ' – ' + (web.consent_by === 'admin' ? 'set by admin' : 'accepted by client') + ' ' + new Date(web.consent_at).toLocaleString('en-GB') : '';
+  document.getElementById('pk-web').innerHTML = web.choice === 'locked' && (web.domains || []).length ? '🔒 ' + pkEsc(web.domains.join(', ')) + pkEsc(wd)
+    : web.choice === 'any' ? '🌐 Any website' + pkEsc(wd)
+    : (s.account_type === 'paid' ? '<span style="color:#b91c1c;font-weight:600">⚠ No website choice yet (works anywhere)</span>' : 'Trial: any website');
   const k = s.key || {}, st = document.getElementById('pk-state');
   if (k.connected) {
     st.className = 'pk-state ' + (k.ok ? 'ok' : 'bad');
