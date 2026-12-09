@@ -55,6 +55,13 @@ tr:hover td { background: #f8fafc; }
 .status-approved { background: #dcfce7; color: #166534; }
 .status-rejected { background: #fee2e2; color: #991b1b; }
 .btn-sm { padding: 6px 12px; border-radius: 6px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+/* Instant labels on the icon buttons */
+[data-tip] { position: relative; }
+[data-tip]::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); background: #0f172a; color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.3; padding: 5px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+[data-tip]::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); border: 5px solid transparent; border-top-color: #0f172a; pointer-events: none; opacity: 0; visibility: hidden; z-index: 50; }
+[data-tip]:hover::after, [data-tip]:hover::before, [data-tip]:focus-visible::after, [data-tip]:focus-visible::before { opacity: 1; visibility: visible; }
+.act-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 20px; font-size: 12px; color: #64748b; border-bottom: 1px solid #e5e7eb; background: #f8fafc; }
+.act-legend span { white-space: nowrap; }
 .btn-pause { background: #fee2e2; color: #991b1b; }
 .btn-pause:hover { background: #fecaca; }
 .btn-activate { background: #dcfce7; color: #166534; }
@@ -275,6 +282,11 @@ label.kn-btn input{display:none}
             <button class="delete-selected-btn" id="delete-selected-btn" onclick="deleteSelected()">🗑 Delete Selected</button>
             <button class="add-btn" onclick="openAddClient()">+ Add New Client</button>
           </div>
+        </div>
+        <div class="act-legend" aria-label="What the action buttons do">
+          <b style="color:#334155">Actions:</b>
+          <span>👤 Profile</span><span>✏️ Edit</span><span>⏸ / ▶ Pause / activate</span><span>💬 Conversations</span>
+          <span>🧠 AI training</span><span>📋 Leads &amp; queries</span><span>🔑 Plan &amp; AI key</span><span>💳 Mark as paid</span>
         </div>
         <table>
           <thead>
@@ -860,7 +872,7 @@ function renderClientsTable() {
       : accountType === "expired" ? '<div style="font-size:11px;color:#991b1b">Trial ended</div>'
       : '<div style="font-size:11px;color:#166534">Full access</div>';
     const convertBtn = (accountType === "trial" || accountType === "expired")
-      ? `<button class="btn-sm btn-paid" onclick="convertToPaid('${c.id}')">💳 Paid</button>` : "";
+      ? `<button class="btn-sm btn-paid" data-tip="Mark as paid (ends the trial)" aria-label="Mark as paid" onclick="convertToPaid('${c.id}')">💳 Paid</button>` : "";
     return `<tr>
       <td><input type="checkbox" class="client-checkbox" value="${c.id}" onchange="updateDeleteBtn()"></td>
       <td><strong>${c.business_name||"—"}</strong></td>
@@ -869,13 +881,13 @@ function renderClientsTable() {
       <td>${c.conversations_this_month}</td>
       <td class="profit-green">$${c.your_profit.toFixed(2)}</td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
-        <button class="btn-sm btn-view" onclick="viewProfile('${c.id}')">👤</button>
-        <button class="btn-sm btn-edit" onclick="openEdit('${c.id}')">✏️</button>
-        <button class="btn-sm btn-${c.status==='active'?'pause':'activate'}" onclick="toggleClient('${c.id}')">${c.status==="active"?"⏸":"▶"}</button>
-        <button class="btn-sm btn-view" onclick="viewConvos('${c.id}','${c.business_name}')">💬</button>
-        <button class="btn-sm" style="background:#e9d5ff;color:#6b21a8" onclick="openAiTraining('${c.id}','${c.business_name}')">🧠</button>
-        <button class="btn-sm" style="background:#dcfce7;color:#166534" title="Leads &amp; queries" onclick="openInbox('${c.id}')">📋</button>
-        <button class="btn-sm" style="background:#fef3c7;color:#92400e" title="Plan &amp; AI key" onclick="openPlanKey('${c.id}')">🔑</button>
+        <button class="btn-sm btn-view" data-tip="Profile" aria-label="Profile" onclick="viewProfile('${c.id}')">👤</button>
+        <button class="btn-sm btn-edit" data-tip="Edit client" aria-label="Edit client" onclick="openEdit('${c.id}')">✏️</button>
+        <button class="btn-sm btn-${c.status==='active'?'pause':'activate'}" data-tip="${c.status==='active'?'Pause chatbot':'Activate chatbot'}" aria-label="${c.status==='active'?'Pause chatbot':'Activate chatbot'}" onclick="toggleClient('${c.id}')">${c.status==="active"?"⏸":"▶"}</button>
+        <button class="btn-sm btn-view" data-tip="Conversations" aria-label="Conversations" onclick="viewConvos('${c.id}','${c.business_name}')">💬</button>
+        <button class="btn-sm" style="background:#e9d5ff;color:#6b21a8" data-tip="AI training (documents &amp; notes)" aria-label="AI training" onclick="openAiTraining('${c.id}','${c.business_name}')">🧠</button>
+        <button class="btn-sm" style="background:#dcfce7;color:#166534" data-tip="Leads &amp; queries" aria-label="Leads and queries" onclick="openInbox('${c.id}')">📋</button>
+        <button class="btn-sm" style="background:#fef3c7;color:#92400e" data-tip="Plan &amp; AI key" aria-label="Plan and AI key" onclick="openPlanKey('${c.id}')">🔑</button>
         ${convertBtn}
       </td></tr>`;
   }).join("");
